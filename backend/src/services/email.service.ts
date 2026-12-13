@@ -1,18 +1,7 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import { env } from "../config/env";
 import { prisma } from "../prisma/client";
-
-const GRAPH_SCOPE = "https://graph.microsoft.com/.default";
-const GRAPH_BASE = "https://graph.microsoft.com/v1.0";
-const GRAPH_LOGIN_BASE = "https://login.microsoftonline.com";
-
-function graphSender(): string | null {
-  const { MICROSOFT_TENANT_ID, MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET, MICROSOFT_SENDER_EMAIL } = env;
-  if (MICROSOFT_TENANT_ID && MICROSOFT_CLIENT_ID && MICROSOFT_CLIENT_SECRET && MICROSOFT_SENDER_EMAIL) {
-    return MICROSOFT_SENDER_EMAIL;
-  }
-  return null;
-}
+import { graphMailConfigured, graphMailSender, sendGraphMail } from "./graph.service";
 
 function smtpSender(): string | null {
   if (env.SMTP_HOST && env.MAIL_FROM) return env.MAIL_FROM;
@@ -20,7 +9,7 @@ function smtpSender(): string | null {
 }
 
 export function emailEnabled(): boolean {
-  return Boolean(graphSender() ?? smtpSender());
+  return graphMailConfigured() || Boolean(smtpSender());
 }
 
 let transporter: Transporter | null = null;
@@ -35,57 +24,6 @@ function getTransporter(): Transporter {
     });
   }
   return transporter;
-}
-
-interface CachedGraphToken {
-  token: string;
-  expiresAt: number;
-}
-
-let cachedGraphToken: CachedGraphToken | null = null;
-
-async function getGraphToken(): Promise<string> {
-  if (cachedGraphToken && cachedGraphToken.expiresAt > Date.now() + 60_000) {
-    return cachedGraphToken.token;
-  }
-  const body = new URLSearchParams({
-    client_id: env.MICROSOFT_CLIENT_ID!,
-    client_secret: env.MICROSOFT_CLIENT_SECRET!,
-    scope: GRAPH_SCOPE,
-    grant_type: "client_credentials",
-  });
-  const res = await fetch(`${GRAPH_LOGIN_BASE}/${env.MICROSOFT_TENANT_ID}/oauth2/v2.0/token`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body,
-  });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`Graph token request failed (${res.status}): ${detail.slice(0, 300)}`);
-  }
-  const json = (await res.json()) as { access_token: string; expires_in: number };
-  cachedGraphToken = { token: json.access_token, expiresAt: Date.now() + json.expires_in * 1000 };
-  return cachedGraphToken.token;
-}
-
-async function sendViaGraph(sender: string, to: string[], subject: string, text: string): Promise<void> {
-  const token = await getGraphToken();
-  const res = await fetch(`${GRAPH_BASE}/users/${encodeURIComponent(sender)}/sendMail`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      message: {
-        subject,
-        body: { contentType: "Text", content: text },
-        toRecipients: to.map((address) => ({ emailAddress: { address } })),
-      },
-      saveToSentItems: false,
-    }),
-  });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`Graph sendMail failed (${res.status}): ${detail.slice(0, 300)}`);
-  }
 }
 
 async function sendViaSmtp(sender: string, to: string[], subject: string, text: string): Promise<void> {
@@ -106,9 +44,9 @@ async function sendMail(to: string[], subject: string, text: string): Promise<vo
   try {
     const recipients = to.filter(Boolean);
     if (recipients.length === 0) return;
-    const graph = graphSender();
+    const graph = graphMailSender();
     if (graph) {
-      await sendViaGraph(graph, recipients, subject, text);
+      await sendGraphMail(graph, recipients, subject, text);
     } else {
       const smtp = smtpSender();
       if (!smtp) return;
