@@ -52,6 +52,28 @@ const envSchema = z.object({
   MICROSOFT_CLIENT_ID: z.string().optional(),
   MICROSOFT_CLIENT_SECRET: z.string().optional(),
   MICROSOFT_SENDER_EMAIL: z.string().optional(),
+
+  // Public Microsoft 365 domain used as a fallback when Graph cannot resolve a
+  // user's mailbox (e.g. metropolitanschool.edu.eg). Never use the AD domain.
+  MICROSOFT_MAIL_DOMAIN: z.string().optional(),
+
+  // Resolve each AD user's real Microsoft 365 address through Graph on login.
+  // Requires the application permission User.Read.All (plus admin consent).
+  // Enabled by default; set to "false" to keep the raw AD address.
+  MICROSOFT_SYNC_USER_EMAIL: z
+    .string()
+    .optional()
+    .transform((value) =>
+      value === undefined
+        ? true
+        : !["false", "0", "no", "off"].includes(value.trim().toLowerCase())
+    ),
+
+  // Optional per-user overrides where the mailbox prefix differs from the AD
+  // username. Comma-separated `adUsername=mailboxLocalPart` (or full address),
+  // e.g. `mabdelnasser=mnasser`. The mailbox is resolved on the public domain
+  // from MICROSOFT_MAIL_DOMAIN / MICROSOFT_SENDER_EMAIL.
+  MICROSOFT_USER_ALIASES: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
