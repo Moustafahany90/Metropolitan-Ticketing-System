@@ -54,7 +54,7 @@ export default function LoginPage() {
                 autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="e.g. mmaher"
+                placeholder="e.g. USERNAME"
                 required
               />
             </div>

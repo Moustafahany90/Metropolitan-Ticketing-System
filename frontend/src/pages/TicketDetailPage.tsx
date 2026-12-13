@@ -260,7 +260,7 @@ export default function TicketDetailPage() {
                           : "rounded-full bg-surface px-2 py-0.5 text-xs font-medium text-ink-muted ring-1 ring-inset ring-border-soft"
                       }
                     >
-                      {comment.user.role === "TECHNICIAN" ? comment.user.roleLabel || "Staff" : "Employee"}
+                      {comment.user.roleLabel || "Employee"}
                     </span>
                   </div>
                   <span className="text-xs text-ink-muted">{formatDate(comment.createdAt)}</span>
