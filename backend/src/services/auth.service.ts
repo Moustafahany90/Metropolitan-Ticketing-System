@@ -1,5 +1,6 @@
 import { prisma } from "../prisma/client";
-import { AdError, AdUnreachableError, authenticateUser } from "./ad.service";
+import { AdError, AdUnreachableError, authenticateUser, type AdUser } from "./ad.service";
+import { graphDirectorySyncEnabled, lookupM365Mailbox } from "./graph.service";
 import {
   getMaintenancePrincipal,
   syncMaintenanceUser,
@@ -50,6 +51,47 @@ function toAuthUser(user: {
   };
 }
 
+const unresolvedM365Users = new Set<string>();
+
+/**
+ * Replaces the AD-internal email (`user@domain.local`) with the real Microsoft
+ * 365 mailbox resolved through Graph. Non-fatal: if Graph is not configured or
+ * the lookup fails, the AD-resolved address is kept so login still works.
+ */
+async function withMicrosoft365Identity(adUser: AdUser): Promise<AdUser> {
+  if (!graphDirectorySyncEnabled()) return adUser;
+
+  const mailbox = await lookupM365Mailbox({
+    username: adUser.username,
+    userPrincipalName: adUser.userPrincipalName,
+    email: adUser.email,
+    immutableId: adUser.immutableId,
+  });
+
+  if (!mailbox) {
+    if (!unresolvedM365Users.has(adUser.username)) {
+      unresolvedM365Users.add(adUser.username);
+      console.warn(
+        `[m365] No Microsoft 365 mailbox resolved for '${adUser.username}'. ` +
+          `Keeping AD email '${adUser.email}'. Run test-graph-directory.js to check the mapping.`
+      );
+    }
+    return adUser;
+  }
+
+  if (mailbox.email.toLowerCase() !== adUser.email.toLowerCase()) {
+    console.log(
+      `[m365] ${adUser.username}: AD email '${adUser.email}' -> Microsoft 365 '${mailbox.email}'`
+    );
+  }
+
+  return {
+    ...adUser,
+    email: mailbox.email,
+    userPrincipalName: mailbox.userPrincipalName ?? adUser.userPrincipalName,
+  };
+}
+
 export async function login(username: string, password: string): Promise<AuthResult> {
   let adUser;
   try {
@@ -63,6 +105,10 @@ export async function login(username: string, password: string): Promise<AuthRes
     }
     throw new AppError(502, "Could not reach Active Directory. Please contact the IT team.");
   }
+
+  // Link the AD identity to its Microsoft 365 / Entra ID mailbox before the
+  // profile is persisted or synchronized to the Maintenance database.
+  adUser = await withMicrosoft365Identity(adUser);
 
   const { itRole: role, itRoleLabel: roleLabel } = adUser;
 
