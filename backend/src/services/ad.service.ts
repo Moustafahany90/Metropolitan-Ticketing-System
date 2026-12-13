@@ -1,6 +1,7 @@
 import { Client } from "ldapts";
 import net from "net";
 import { env } from "../config/env";
+import { firstPublicEmail, isInternalDomain } from "../utils/email";
 
 export type ItRole = "EMPLOYEE" | "TECHNICIAN";
 export type MaintenanceRole =
@@ -17,6 +18,10 @@ export interface AdUser {
   email: string;
   adSid: string | null;
   objectSid: string | null;
+  /** Canonical objectGUID string, used for diagnostics. */
+  objectGuid: string | null;
+  /** Base64 objectGUID, matches Entra ID `onPremisesImmutableId`. */
+  immutableId: string | null;
   department: string | null;
   memberOf: string[];
   userPrincipalName: string;
@@ -71,6 +76,21 @@ function formatSid(buffer: Buffer): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Formats a binary AD objectGUID (16 bytes, mixed-endian) as a canonical
+ * GUID string for logging/diagnostics.
+ */
+function formatGuid(buffer: Buffer): string | null {
+  if (!Buffer.isBuffer(buffer) || buffer.length !== 16) return null;
+  const hex = (value: number): string => value.toString(16).padStart(2, "0");
+  const data1 = `${hex(buffer[3])}${hex(buffer[2])}${hex(buffer[1])}${hex(buffer[0])}`;
+  const data2 = `${hex(buffer[5])}${hex(buffer[4])}`;
+  const data3 = `${hex(buffer[7])}${hex(buffer[6])}`;
+  const data4 = buffer.subarray(8, 10).toString("hex");
+  const data5 = buffer.subarray(10, 16).toString("hex");
+  return `${data1}-${data2}-${data3}-${data4}-${data5}`;
 }
 
 function groupCn(dn: string): string {
@@ -312,6 +332,7 @@ export async function authenticateUser(username: string, password: string): Prom
           "department",
           "memberOf",
           "objectSid",
+          "objectGUID",
         ],
         sizeLimit: 1,
       });
@@ -325,10 +346,24 @@ export async function authenticateUser(username: string, password: string): Prom
 
     const displayName =
       firstString(entry?.displayName) || firstString(entry?.cn) || sAMAccountName;
+
+    // Prefer a public Microsoft 365 address. AD `mail`/`userPrincipalName` are
+    // often the internal `@<AD_DOMAIN>` form, which is not a real mailbox.
+    // When Graph cannot resolve the mailbox (auth.service), fall back to the
+    // configured public domain instead of the AD domain.
+    const configuredMailDomain =
+      env.MICROSOFT_MAIL_DOMAIN?.trim() ||
+      env.MICROSOFT_SENDER_EMAIL?.split("@")[1]?.trim() ||
+      "";
+    const fallbackDomain =
+      configuredMailDomain && !isInternalDomain(configuredMailDomain, env.AD_DOMAIN)
+        ? configuredMailDomain
+        : domain;
     const email =
-      firstString(entry?.mail) ||
-      firstString(entry?.userPrincipalName) ||
-      `${sAMAccountName}@${domain}`;
+      firstPublicEmail(
+        [firstString(entry?.mail), firstString(entry?.userPrincipalName)],
+        env.AD_DOMAIN
+      ) ?? `${sAMAccountName}@${fallbackDomain}`;
 
     const rawSid = Array.isArray(entry?.objectSid) ? entry.objectSid[0] : entry?.objectSid;
     const adSid = Buffer.isBuffer(rawSid)
@@ -336,6 +371,17 @@ export async function authenticateUser(username: string, password: string): Prom
       : typeof rawSid === "string"
         ? rawSid
         : null;
+
+    const rawGuid = Array.isArray(entry?.objectGUID)
+      ? entry.objectGUID[0]
+      : entry?.objectGUID;
+    const guidBuffer = Buffer.isBuffer(rawGuid) ? rawGuid : null;
+    const objectGuid = guidBuffer
+      ? formatGuid(guidBuffer)
+      : typeof rawGuid === "string"
+        ? rawGuid
+        : null;
+    const immutableId = guidBuffer ? guidBuffer.toString("base64") : null;
 
     const memberOf = toStringArray(entry?.memberOf);
     const { role: itRole, roleLabel: itRoleLabel } = resolveItRole(memberOf);
@@ -349,6 +395,8 @@ export async function authenticateUser(username: string, password: string): Prom
       email,
       adSid,
       objectSid: adSid,
+      objectGuid,
+      immutableId,
       department,
       memberOf,
       userPrincipalName: upn,
