@@ -23,10 +23,25 @@ const tenant = process.env.MICROSOFT_TENANT_ID;
 const clientId = process.env.MICROSOFT_CLIENT_ID;
 const clientSecret = process.env.MICROSOFT_CLIENT_SECRET;
 const sender = process.env.MICROSOFT_SENDER_EMAIL;
+const adDomain = (process.env.AD_DOMAIN || '').trim().toLowerCase();
 const to = process.argv[2] || sender;
 
 if (!tenant || !clientId || !clientSecret || !sender) {
   console.error('Missing Graph config. Need MICROSOFT_TENANT_ID, MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET, MICROSOFT_SENDER_EMAIL.');
+  process.exit(2);
+}
+
+const senderDomain = String(sender).split('@')[1]?.toLowerCase() || '';
+if (
+  senderDomain.endsWith('.local') ||
+  senderDomain.endsWith('.internal') ||
+  (adDomain && senderDomain === adDomain)
+) {
+  console.error(
+    `Invalid sender: '${sender}' is an internal AD address. Microsoft 365 cannot send from it.\n` +
+      'Set MICROSOFT_SENDER_EMAIL to the real Microsoft 365 shared mailbox (public domain), ' +
+      'for example maintenance@metropolitanschool.edu.eg.'
+  );
   process.exit(2);
 }
 

@@ -13,7 +13,10 @@
     "prisma:deploy": "prisma migrate deploy",
     "seed": "tsx prisma/seed.ts",
     "test:unified": "node test-unified-regression.js",
-    "test:ad": "node test-ad-login.js"
+    "test:ad": "node test-ad-login.js",
+    "test:graph": "node test-graph-email.js",
+    "test:graph:dir": "node test-graph-directory.js",
+    "sync:m365": "node sync-m365-emails.js"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
