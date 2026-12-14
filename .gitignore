@@ -24,9 +24,12 @@ npm-debug.log*
 
 # Prisma
 backend/prisma/*.db
+# Generated Prisma client for the Maintenance schema (regenerated at build time)
+backend/maintenance/generated/
 
 # Backups
 backups/
+.merge-backups/
 
 # Maintenance uploads (runtime data)
 backend/maintenance/uploads/
