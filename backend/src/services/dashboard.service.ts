@@ -86,9 +86,10 @@ export async function getDashboard(userId: number, role: string) {
     recent,
   };
 
-  if (role === "TECHNICIAN") {
+  if (role === "TECHNICIAN" || role === "ADMIN") {
     return {
       ...base,
+      // Treat ADMIN as the technician-style (full-visibility) dashboard.
       role: "TECHNICIAN" as const,
       byCategory: toNamed(categoryCounts),
       byDepartment: toNamed(departmentCounts),

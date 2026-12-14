@@ -27,7 +27,8 @@ const envSchema = z.object({
   AD_TLS_REJECT_UNAUTHORIZED: z.string().optional(),
   AD_DEPARTMENT_GROUPS: z.string().optional(),
 
-  // Maintenance module role mapping (priority: ADMIN > SUPERVISOR > WORKER > STORE_KEEPER > EMPLOYEE).
+  // Shared AD group(s) that grant ADMIN in both IT Ticketing and Maintenance.
+  // Maintenance priority: ADMIN > SUPERVISOR > WORKER > STORE_KEEPER > EMPLOYEE.
   AD_ADMIN_GROUPS: z.string().optional(),
   AD_SUPERVISOR_GROUPS: z.string().optional(),
   AD_WORKER_GROUPS: z.string().optional(),

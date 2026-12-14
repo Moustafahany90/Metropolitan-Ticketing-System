@@ -63,7 +63,7 @@ export default function TicketsPage() {
 
   const debouncedSearch = useDebouncedValue(search, 300);
 
-  const isTechnician = user?.role === "TECHNICIAN";
+  const isTechnician = user?.role === "TECHNICIAN" || user?.role === "ADMIN";
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const filtersActive =
     debouncedSearch.trim() !== "" ||

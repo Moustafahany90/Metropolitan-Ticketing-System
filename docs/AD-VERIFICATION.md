@@ -19,12 +19,13 @@ Neither script modifies Active Directory. Neither prints passwords or tokens.
 
 A user's module role is the highest-priority match across their AD group memberships.
 
-**IT ticketing** (`AD_TECHNICIAN_GROUPS`, default `IT`):
-- member of any listed group -> `TECHNICIAN`
+**IT ticketing** (priority `ADMIN > TECHNICIAN > EMPLOYEE`):
+- `AD_ADMIN_GROUPS` -> `ADMIN` (also grants full Maintenance access)
+- `AD_TECHNICIAN_GROUPS` (default `IT`) -> `TECHNICIAN`
 - otherwise -> `EMPLOYEE`
 
 **Maintenance** (priority `ADMIN > SUPERVISOR > MAINTENANCE_WORKER > STORE_KEEPER > EMPLOYEE`):
-- `AD_ADMIN_GROUPS` -> `ADMIN`
+- `AD_ADMIN_GROUPS` -> `ADMIN` (the same group as IT; no built-in fallback)
 - `AD_SUPERVISOR_GROUPS` -> `SUPERVISOR`
 - `AD_WORKER_GROUPS` -> `MAINTENANCE_WORKER`
 - `AD_STOREKEEPER_GROUPS` -> `STORE_KEEPER`
@@ -34,12 +35,12 @@ A user's module role is the highest-priority match across their AD group members
 - names must match the seed (`backend/maintenance/seed.js`); anything else creates a
   duplicate department.
 
-The two modules do **not** grant each other access. One login can carry different roles in
-each module (see the dual-role account below).
+One login carries one IT role and one Maintenance role. `ADMIN` is granted by the same
+`AD_ADMIN_GROUPS` in both modules.
 
 ### Enforced authorization (verified by the suite)
 
-IT ticketing — technician-only:
+IT ticketing — technician or admin:
 - `PATCH /api/tickets/:id/status`
 - `PATCH /api/tickets/:id/assign`
 - `GET /api/users/technicians`
@@ -49,7 +50,7 @@ Maintenance:
 - `start-work` / `complete` / spare-part request -> assigned WORKER, SUPERVISOR or ADMIN
 - spare-part `release` -> STORE_KEEPER, SUPERVISOR or ADMIN
 
-`ADMIN` passes every maintenance role gate; it does not grant IT technician access.
+`ADMIN` passes every role gate in both modules and is a superset of `TECHNICIAN` in IT.
 
 ---
 

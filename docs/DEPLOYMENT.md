@@ -16,7 +16,8 @@ Active-Directory-backed **JWT** flow shared by both modules.
 - **IT module**: `/api/auth`, `/api/tickets`, `/api/dashboard`, `/api/comments`,
   `/api/departments`, `/api/categories`, `/api/users`.
 - **Maintenance module**: `/api/maintenance/*`.
-- Both modules resolve the same JWT principal. IT roles: `EMPLOYEE`, `TECHNICIAN`.
+- Both modules resolve the same JWT principal. IT roles: `EMPLOYEE`, `TECHNICIAN`,
+  `ADMIN` (same `AD_ADMIN_GROUPS` group as Maintenance).
   Maintenance roles: `EMPLOYEE`, `SUPERVISOR`, `MAINTENANCE_WORKER`,
   `STORE_KEEPER`, `ADMIN`.
 

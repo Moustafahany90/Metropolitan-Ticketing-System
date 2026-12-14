@@ -49,7 +49,7 @@ export default function TicketDetailPage() {
   const [commentError, setCommentError] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
 
-  const isTechnician = user?.role === "TECHNICIAN";
+  const isTechnician = user?.role === "TECHNICIAN" || user?.role === "ADMIN";
 
   useEffect(() => {
     if (!id) return;
@@ -66,7 +66,7 @@ export default function TicketDetailPage() {
       .then(setComments)
       .catch(() => undefined);
 
-    if (user?.role === "TECHNICIAN") {
+    if (user?.role === "TECHNICIAN" || user?.role === "ADMIN") {
       listTechnicians().then(setTechnicians).catch(() => undefined);
     }
   }, [id, user?.role]);
@@ -255,7 +255,7 @@ export default function TicketDetailPage() {
                     <span className="text-sm font-medium text-ink">{comment.user.name}</span>
                     <span
                       className={
-                        comment.user.role === "TECHNICIAN"
+                        comment.user.role === "TECHNICIAN" || comment.user.role === "ADMIN"
                           ? "rounded-full bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary"
                           : "rounded-full bg-surface px-2 py-0.5 text-xs font-medium text-ink-muted ring-1 ring-inset ring-border-soft"
                       }

@@ -1,6 +1,6 @@
 import type { MaintenancePrincipal } from "./maintenance";
 
-export type Role = "EMPLOYEE" | "TECHNICIAN";
+export type Role = "EMPLOYEE" | "TECHNICIAN" | "ADMIN";
 
 export type TicketStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED";
 export type TicketPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";

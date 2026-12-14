@@ -3,7 +3,7 @@ import net from "net";
 import { env } from "../config/env";
 import { firstPublicEmail, isInternalDomain } from "../utils/email";
 
-export type ItRole = "EMPLOYEE" | "TECHNICIAN";
+export type ItRole = "EMPLOYEE" | "TECHNICIAN" | "ADMIN";
 export type MaintenanceRole =
   | "EMPLOYEE"
   | "SUPERVISOR"
@@ -140,14 +140,22 @@ function parseEnvList(value: string | undefined, fallback: string[]): string[] {
 }
 
 /**
- * IT module role mapping:
- *   - Member of ANY group in AD_TECHNICIAN_GROUPS (exact CN match, case-insensitive) -> TECHNICIAN
+ * IT module role mapping (priority order, case-insensitive CN match):
+ *   - Member of ANY group in AD_ADMIN_GROUPS -> ADMIN (superset; passes every IT gate)
+ *   - Member of ANY group in AD_TECHNICIAN_GROUPS -> TECHNICIAN
  *   - Everyone else -> EMPLOYEE
  * The role label is the display name of the group the user matched (the original,
  * case-preserving group name - never a lowercased placeholder).
  */
 export function resolveItRole(memberOf: string[]): { role: ItRole; roleLabel: string } {
   const groupCns = memberOf.map(groupCn);
+
+  const adminGroups = parseEnvList(env.AD_ADMIN_GROUPS, []);
+  const adminMatch = groupCns.find((cn) => adminGroups.includes(cn.toLowerCase()));
+  if (adminMatch) {
+    return { role: "ADMIN", roleLabel: adminMatch };
+  }
+
   const technicianGroups = (env.AD_TECHNICIAN_GROUPS || "")
     .split(",")
     .map((s) => s.trim())
@@ -168,10 +176,9 @@ export function resolveItRole(memberOf: string[]): { role: ItRole; roleLabel: st
 export function resolveMaintenanceRole(memberOf: string[]): MaintenanceRole {
   const groupCns = memberOf.map(groupCn).map((g) => g.toLowerCase());
 
-  const adminGroups = parseEnvList(env.AD_ADMIN_GROUPS, [
-    "Domain Admins",
-    "IT Administrators",
-  ]);
+  // No default: ADMIN is granted only by the explicitly configured AD group(s).
+  // This prevents unintended admins when AD_ADMIN_GROUPS is unset.
+  const adminGroups = parseEnvList(env.AD_ADMIN_GROUPS, []);
   const supervisorGroups = parseEnvList(env.AD_SUPERVISOR_GROUPS, [
     "Maintenance Supervisors",
     "Facilities Management",
