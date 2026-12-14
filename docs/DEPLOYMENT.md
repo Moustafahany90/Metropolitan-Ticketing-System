@@ -67,7 +67,7 @@ reference data (roles, departments, categories) before serving. Set
 npx prisma migrate deploy --schema prisma/schema.prisma                    # ticketing
 npx prisma migrate deploy --schema maintenance/prisma/schema.prisma        # maintenance
 npx tsx prisma/seed.ts                                                     # IT reference data
-node maintenance/src/seed.js                                               # Maintenance reference data
+node maintenance/seed.js                                                   # Maintenance reference data
 ```
 
 Both `migrate deploy` calls are versioned and idempotent; seeds use upserts.
